@@ -58,8 +58,8 @@ public static class WindowsShell
 
     /// <summary>
     /// Sends one folder or file to the recycle bin, with File Explorer's own progress and error dialogs (a big folder
-    /// may take a while; a locked file is explained by Windows). Windows asks before deleting for good when the
-    /// drive has no recycle bin. Returns true when it is gone.
+    /// may take a while; a locked file is explained by Windows). Returns true when it is gone. On a drive without
+    /// recycle bin it is deleted for good, whatever the flags: see <see cref="HasRecycleBin"/>.
     /// </summary>
     public static bool RecycleWithDialogs(string path, Window owner)
     {
@@ -69,12 +69,39 @@ public static class WindowsShell
     }
 
     /// <summary>
-    /// Sends folders to the recycle bin without any dialog: for empty folders, which hold nothing to lose (on a
-    /// drive without recycle bin they are simply deleted). Callers check afterwards which ones are gone.
+    /// Whether what is deleted from there goes to a recycle bin: not on network drives and USB sticks, where Windows
+    /// deletes for good without a word (FOF_WANTNUKEWARNING shows nothing along with FOF_NOCONFIRMATION). Files are
+    /// never recycled without asking this first.
     /// </summary>
-    public static void RecycleSilently(IReadOnlyList<string> folders) =>
-        Recycle(folders, IntPtr.Zero,
-            FileOperationFlags.AllowUndo | FileOperationFlags.NoConfirmation | FileOperationFlags.Silent | FileOperationFlags.NoErrorUI);
+    public static bool HasRecycleBin(string path)
+    {
+        string root = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(path)) ?? "";
+        if (root.StartsWith(@"\\", StringComparison.Ordinal) || new System.IO.DriveInfo(root).DriveType != System.IO.DriveType.Fixed)
+            return false;
+        var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf<SHQUERYRBINFO>() };
+        return SHQueryRecycleBin(root, ref info) == 0;
+    }
+
+    /// <summary>Without recycle bin there, asks before deleting for good; true to go on.</summary>
+    public static bool AskIfNoRecycleBin(string path, Window owner) =>
+        HasRecycleBin(path)
+        || MessageBox.Show(owner, Strings.Get("NoRecycleBin") + Environment.NewLine + Environment.NewLine + Strings.Get("NoRecycleBinContinue"),
+            owner.Title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+
+    /// <summary>
+    /// Sends files or folders to the recycle bin without any dialog. Callers check afterwards which ones are gone, and
+    /// call <see cref="AskIfNoRecycleBin"/> first for anything but empty folders, which hold nothing to lose.
+    /// </summary>
+    public static void RecycleSilently(IReadOnlyList<string> paths)
+    {
+        const FileOperationFlags flags =
+            FileOperationFlags.AllowUndo | FileOperationFlags.NoConfirmation | FileOperationFlags.Silent | FileOperationFlags.NoErrorUI;
+        Recycle(paths, IntPtr.Zero, flags);
+        // Windows gives up at the first one in use, and leaves those after it: each one left gets its own try.
+        if (paths.Count > 1)
+            foreach (string path in paths.Where(p => System.IO.File.Exists(p) || System.IO.Directory.Exists(p)))
+                Recycle([path], IntPtr.Zero, flags);
+    }
 
     private static void Recycle(IReadOnlyList<string> paths, IntPtr owner, FileOperationFlags flags)
     {
@@ -117,6 +144,10 @@ public static class WindowsShell
 
     public static string FormatCount(long count) => count.ToString("N0", CultureInfo.CurrentCulture);
 
+    /// <summary>"145 of 1,600 (9%)"; 100% only once everything is done.</summary>
+    public static string FormatProgress(long done, long total) =>
+        Strings.Format("ProgressCount", FormatCount(done), FormatCount(total), total > 0 ? done * 100 / total : 100);
+
     // ---------------------------------------------------------------- Win32
 
     private const uint FO_DELETE = 3;
@@ -146,4 +177,15 @@ public static class WindowsShell
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHFileOperation(ref SHFILEOPSTRUCT fileOp);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SHQUERYRBINFO
+    {
+        public int cbSize;
+        public long i64Size;
+        public long i64NumItems;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHQueryRecycleBinW")]
+    private static extern int SHQueryRecycleBin(string rootPath, ref SHQUERYRBINFO info);
 }

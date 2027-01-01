@@ -154,6 +154,9 @@
 - **Mises à jour en un clic** : au démarrage, l'application consulte les Releases GitHub ; un bandeau en haut de chaque
   fenêtre propose la nouvelle version (**Nouveautés** / **Mettre à jour**), qui s'installe et redémarre l'application. Dans les **Paramètres** : vérifier maintenant,
   désactiver la vérification au démarrage, ou choisir le canal **Bêta** pour recevoir les nouveautés en avance.
+- **Signaler un problème** (Paramètres → À propos) : ouvre un nouveau signalement sur GitHub rempli avec les détails
+  techniques de FolderTools (version, Windows, réglages), qui vous sont montrés d'abord et sans donnée personnelle ;
+  vous dites ce qui s'est passé et l'envoyez, ou non.
 
 ## Installation
 
@@ -314,7 +317,7 @@ dossiers ne quittent jamais votre ordinateur.
   mises à jour au démarrage**.
 - **Téléchargement d'une mise à jour :** un nouvel installeur n'est téléchargé depuis GitHub que lorsque vous cliquez
   sur **Mettre à jour**.
-- **Liens** (*Nouveautés*, *Code source sur GitHub*…) : ils ne s'ouvrent dans votre navigateur que lorsque vous cliquez dessus.
+- **Liens** (*Nouveautés*, *Code source sur GitHub*, *Signaler un problème*…) : ils ne s'ouvrent dans votre navigateur que lorsque vous cliquez dessus.
 
 ## Licence
 

@@ -104,11 +104,18 @@ folder; the Modified columns were too narrow for English dates).
 flatten and undo checked on a test tree through UI Automation; the installed menu entry (new menu and “Show more
 options”) validated by the author (“ça marche”). Not tried for real: one level, the prefix naming, Windows 10.
 
-**v1.5.0** (October 12, 2026, stable, at the author's request): **delete duplicates**, and the installer ends the
+**v1.5.0 released** (October 12, 2026, stable, at the author's request; tag `v1.5.0` on `dd81fbf`, “latest”,
+`FolderTools-Setup-1.5.0.exe`, SHA-256 `1230387f…c25822`, hand-written notes): **delete duplicates**, and the installer ends the
 menu's COM Surrogate before its check for files in use (no more “close COM Surrogate” page after a right-click; the
 author saw it, then validated the fix). 133 unit tests pass; search, the “never every copy” rule and the recycle bin
 checked on a test folder through UI Automation; installed and validated by the author (“ça marche”). Not tried for
 real: hard links and cloud files left out, on real data.
+
+**v1.6.0** (January 1, 2027, stable, at the author's request): report a problem (Settings → About), progress of the
+long operations (issue #1), a question before deleting for good where there is no recycle bin, one item in use no
+longer keeps the others of its batch. 135 unit tests pass; the four windows driven through UI Automation on test
+folders; installed and validated by the author (“ça marche”). Not tried: a real USB stick or network drive (tested on
+a `subst` drive, which has no recycle bin).
 
 **v1.1.0 (released October 12, 2026: tag `v1.1.0` on `053a1c6`, “latest”, `FolderTools-Setup-1.1.0.exe`, SHA-256 `d5b5b0fb…ad7e9a`, hand-written notes)**: **folder colors** (8 colors + Default
 color, right in “FolderTools ›” after a separator), decided with the author on October 11, 2026: the palette of the
@@ -204,8 +211,8 @@ inventory still showed were leftovers of Claude Code's own sandboxed experiments
 
 | Folder | Role |
 |--------|------|
-| `src/FolderTools.Core` | Pure, tested logic, no UI text: `FolderScanner` + `FolderNode` (size tree), `EmptyFolderCleaner` (find, re-check, delete), `PhotoSorter` + `DateTakenReader` (photo sort, undo), `FolderFlattener` (flatten, undo), `DuplicateFinder` (find, keep rule, recycle), `CsvExport`, `SizeFormat`, `LaunchRequest` (command line), `SensitiveLocations`, `SemanticVersion`, `UpdateFeed` (GitHub Releases). |
-| `src/FolderTools` | WPF .NET 10. `App` (startup by command line, theme, language, `OpenSettings` + `IRebuildable`), `HomeWindow`, `SizeWindow` + `SizeRow` (flat list showing the tree), `CleanWindow` + `CleanItem`, `PhotoSortWindow` + `PhotoNode` + `PhotoOptions`, `FlattenWindow` + `FlattenRow` + `IdenticalRow`, `DuplicatesWindow` + `DuplicateRow` + `DuplicateGroupView`, `SettingsWindow` + `AppSettings`, `WindowsShell` (recycle bin, Explorer, elevation, size/count formatting), `Updater`, `Localization.cs` (`Strings`, `{local:Tr}`), `Properties/Strings*.resx`. |
+| `src/FolderTools.Core` | Pure, tested logic, no UI text: `FolderScanner` + `FolderNode` (size tree), `EmptyFolderCleaner` (find, re-check, delete), `PhotoSorter` + `DateTakenReader` (photo sort, undo), `FolderFlattener` (flatten, undo), `DuplicateFinder` (find, keep rule, recycle), `CsvExport`, `SizeFormat`, `LaunchRequest` (command line), `SensitiveLocations`, `SemanticVersion`, `UpdateFeed` (GitHub Releases), `BugReport` (address of a new issue). |
+| `src/FolderTools` | WPF .NET 10. `App` (startup by command line, theme, language, `OpenSettings` + `IRebuildable`), `HomeWindow`, `SizeWindow` + `SizeRow` (flat list showing the tree), `CleanWindow` + `CleanItem`, `PhotoSortWindow` + `PhotoNode` + `PhotoOptions`, `FlattenWindow` + `FlattenRow` + `IdenticalRow`, `DuplicatesWindow` + `DuplicateRow` + `DuplicateGroupView`, `SettingsWindow` + `AppSettings`, `ReportWindow`, `BatchedProgress`, `WindowsShell` (recycle bin, Explorer, elevation, size/count formatting), `Updater`, `Localization.cs` (`Strings`, `{local:Tr}`), `Properties/Strings*.resx`. |
 | `src/FolderTools.Shell` | C++ DLL (WRL): `FolderToolsCommand` (“FolderTools ›”, `ECF_HASSUBCOMMANDS`) and five `SubCommand`s (`InfoOf(Action)`: title, icon, verb, switch) that have File Explorer start `FolderTools.exe size|clean|photos|flatten|duplicates "<folder>"`, then the colors. Labels in `FolderToolsMenu.rc`, sub-entry icons `SizeMenu.ico` / `CleanMenu.ico` / `ColorMenu.ico` / `PhotosMenu.ico` / `FlattenMenu.ico` / `DuplicatesMenu.ico` (resources 201–206). |
 | `package/` | `AppxManifest.xml` of the “sparse” package + logos. Packed by `makeappx` in `build.ps1`. |
 | `installer/FolderTools.iss` | Inno Setup installer (English/French): copies to Program Files, registers the package, adds the classic cascading menu on `Directory`, `Directory\Background` and `Drive`. |
@@ -248,7 +255,7 @@ inventory still showed were leftovers of Claude Code's own sandboxed experiments
   local `TabItem` style (accent bar under the selected one).
 - **Empty folders**: the outermost empty folders are listed, with their nested count. Deletion re-checks each folder
   first. *For good*: only ignored files and empty folders are removed, with non-recursive `RemoveDirectory`, so a
-  file created in the meantime stops the deletion. *Recycle bin*: `SHFileOperation` in batches of 64, silent, on an
+  file created in the meantime stops the deletion. *Recycle bin*: `SHFileOperation` in batches of 4, silent, on an
   STA thread; success is read afterwards with `Directory.Exists`. Junctions/symlinks count as content (never
   removed). **Ignored folders** (`AppSettings.IgnoredFolders`, default `.git`/`.svn`/`.hg`, wildcards) count as
   content and are never looked into: Git no longer recognizes a repository whose empty `refs\heads`/`refs\tags`
@@ -287,13 +294,28 @@ inventory still showed were leftovers of Claude Code's own sandboxed experiments
   which still match, of the whole file. A file that cannot be read is never reported. Groups come heaviest first.
   `Keeper` picks the copy left unchecked: `Oldest` (default) / `Newest` by `LastWriteUtc`, or `ShortestPath`; ties go
   to the shortest path, then the path. `Recycle` skips a group whose kept copies are all gone or changed size (the
-  last copy is never removed), then recycles in batches of 64 and checks what is really gone. The window groups the
+  last copy is never removed), then recycles in batches of 4 and checks what is really gone. The window groups the
   rows with a `ListCollectionView` (`PropertyGroupDescription` on `DuplicateRow.Group`, an `Expander` per group, the
   first 20 open, `IsVirtualizingWhenGrouping`); `DuplicateRow.IsChecked` refuses to check the last unchecked copy of a
   group. No undo: everything goes through the recycle bin.
-- **Deleting from the size tree**: `SHFileOperation` with File Explorer's own progress/error dialogs and
-  `FOF_WANTNUKEWARNING` (asks before a permanent deletion on a drive without recycle bin), then `FolderNode.Detach`
-  updates the totals of every parent without rescanning.
+- **Deleting from the size tree**: `SHFileOperation` with File Explorer's own progress/error dialogs, then
+  `FolderNode.Detach` updates the totals of every parent without rescanning.
+- **No recycle bin there** (network drives, USB sticks; January 2027, a defect of 1.0 to 1.5): `SHFileOperation` then
+  deletes for good without a word, `FOF_WANTNUKEWARNING` or not (it shows nothing along with `FOF_NOCONFIRMATION`:
+  tested). So `WindowsShell.HasRecycleBin` (fixed drive and `SHQueryRecycleBin` answers) is asked before any file is
+  recycled: the size window adds a line to its question, duplicates and flatten ask (`AskIfNoRecycleBin`, Cancel by
+  default), the empty folders are deleted directly (the shell takes 0.3 s each even there). Not covered: a file too big
+  for the recycle bin of its drive.
+- **Progress of the long operations** (issue #1, January 2027): “Deleting… 145 of 1,600 (9%)” in the four windows
+  (`WindowsShell.FormatProgress`); the lists still scroll, only the check boxes are locked (`CanCheck`); deleted folders
+  and recycled copies leave the list as they go. The reports carry each path and whether it is gone, and reach the
+  window every 100 ms (`BatchedProgress`). Measured: recycling takes about 0.3 s per folder whatever the size of the
+  batch, hence batches of 4 (they were 64: nothing moved for 19 s). Windows gives up on a batch at the first item in
+  use: `RecycleSilently` tries each one left by itself.
+- **Report a problem** (Settings → About; asked by the author, as in ScreenClip): `ReportWindow` shows the technical
+  details (version, installed or not, Windows, .NET, scale, language, settings; in English, no path, no name, the lists
+  of ignored files only as default or changed), then opens `issues/new?labels=bug&title=…&body=…`. Nothing is sent by
+  the app. Unlike ScreenClip, no error log.
 - **Run as administrator**: `runas` relaunch with the same `LaunchRequest`; the window closes if UAC was accepted.
 - **New-menu toggle**: a DWORD in HKCU read by the DLL in `GetState` (`ECS_HIDDEN`): no admin rights, no
   re-registration, effective at the next right-click. The classic entry always stays. The manifest turns registry
@@ -434,4 +456,11 @@ inventory still showed were leftovers of Claude Code's own sandboxed experiments
 ## To do
 
 - Next feature: none decided (the author's list is done; the “new dated folder” idea was dropped: “ça sert à rien”).
+- **Idea to keep, not to do yet** (author, January 1, 2027): replace the on/off switch of the context menu (Settings →
+  General) with a choice like PowerRename's in PowerToys, “Show PowerRename in: default and extended context menu /
+  extended context menu only”, with a note saying how to open the extended menu (Shift + right-click). To know before
+  starting: since 1.1 the switch off (`HideInNewContextMenu`) removes FolderTools from **both** menus on Windows 11 for
+  folders and folder backgrounds (the package's entries serve both, and the classic ones are only written on Windows
+  10). “Extended only” therefore needs either the DLL to tell which menu is asking, or the classic entries back on
+  Windows 11 without listing FolderTools twice.
 - Signing through SignPath Foundation (see CropPdf); Windows 10 style colored folders; ARM64; more languages.

@@ -215,29 +215,34 @@ public partial class FlattenWindow : Window, IRebuildable
     {
         if (_plan is not { } plan || _targets.Count == 0)
             return;
+        if (_targets.Any(t => t.Name is null) && !WindowsShell.AskIfNoRecycleBin(_path, this))
+            return;
 
         _moving = true;
         var targets = _targets;
         SetButtons(State.Moving);
-        Preview.IsEnabled = false;
-        SummaryText.Text = Strings.Get("FlattenWorking");
         DetailText.Text = "";
         Progress.IsIndeterminate = false;
         Progress.Value = 0;
         Progress.Visibility = Visibility.Visible;
 
-        int total = targets.Count;
-        var progress = new Progress<int>(done => Progress.Value = (double)done / total);
+        int total = Math.Max(1, targets.Count(t => t.Name is not null)); // the identical copies go at the end, all at once
+        void ShowProgress(int done)
+        {
+            Progress.Value = (double)done / total;
+            SummaryText.Text = Strings.Get("FlattenWorking") + " " + WindowsShell.FormatProgress(done, total);
+        }
+        ShowProgress(0);
         var flattener = _flattener;
         FlattenResult result;
         try
         {
+            using var progress = new BatchedProgress<int>(batch => ShowProgress(batch[^1]));
             result = await Task.Run(() => flattener.Execute(plan, targets, WindowsShell.RecycleSilently, progress));
         }
         finally
         {
             _moving = false;
-            Preview.IsEnabled = true;
         }
         ShowResult(result);
     }

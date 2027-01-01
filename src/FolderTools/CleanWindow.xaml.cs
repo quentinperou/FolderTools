@@ -33,6 +33,16 @@ public partial class CleanWindow : Window, IRebuildable
 
     public ObservableCollection<CleanItem> Items { get; } = [];
 
+    /// <summary>Off while the checked folders go: the boxes are locked, not the list, which still scrolls.</summary>
+    public bool CanCheck
+    {
+        get => (bool)GetValue(CanCheckProperty);
+        private set => SetValue(CanCheckProperty, value);
+    }
+
+    public static readonly DependencyProperty CanCheckProperty =
+        DependencyProperty.Register(nameof(CanCheck), typeof(bool), typeof(CleanWindow), new PropertyMetadata(true));
+
     // A deletion in progress cannot be moved to a new window.
     public Window? Rebuild() => _deleting ? null : new CleanWindow(_path);
 
@@ -191,37 +201,57 @@ public partial class CleanWindow : Window, IRebuildable
         _deleting = true;
         DeleteButton.Visibility = RescanButton.Visibility = CloseButton.Visibility = Visibility.Collapsed;
         AllBox.Visibility = ModeText.Visibility = Visibility.Collapsed;
-        FolderList.IsEnabled = false;
-        SummaryText.Text = Strings.Get("CleanDeleting");
+        CanCheck = false;
         DetailText.Text = "";
         Progress.IsIndeterminate = false;
         Progress.Value = 0;
         Progress.Visibility = Visibility.Visible;
 
-        var progress = new Progress<int>(done => Progress.Value = (double)done / folders.Count);
-        Action<IReadOnlyList<string>>? recycle = _settings.DeleteToRecycleBin ? WindowsShell.RecycleSilently : null;
+        // The deleted folders leave the list as they go; the others stay, and the report says why. The counter is the
+        // one of the button: the empty subfolders count too.
+        var rows = Items.Where(i => i.Folder is not null).ToDictionary(i => i.Path);
+        int done = 0, total = folders.Sum(f => f.TotalCount);
+        void ShowProgress()
+        {
+            Progress.Value = (double)done / total;
+            SummaryText.Text = Strings.Get("CleanDeleting") + " " + WindowsShell.FormatProgress(done, total);
+        }
+        ShowProgress();
+        // Without recycle bin on the drive, Windows would delete them for good too, only much slower.
+        bool toRecycleBin = _settings.DeleteToRecycleBin && WindowsShell.HasRecycleBin(_path);
+        Action<IReadOnlyList<string>>? recycle = toRecycleBin ? WindowsShell.RecycleSilently : null;
         DeleteReport report;
         try
         {
+            using var progress = new BatchedProgress<(string Path, bool Gone)>(batch =>
+            {
+                foreach (var (path, gone) in batch)
+                {
+                    done += rows[path].Folder!.TotalCount;
+                    if (gone)
+                        Items.Remove(rows[path]);
+                }
+                ShowProgress();
+            });
             report = await Task.Run(() => _cleaner.Delete(folders, recycle, progress));
         }
         finally
         {
             _deleting = false;
-            FolderList.IsEnabled = true;
+            CanCheck = true;
             CloseButton.Visibility = Visibility.Visible;
         }
-        ShowReport(report);
+        ShowReport(report, toRecycleBin);
     }
 
-    private void ShowReport(DeleteReport report)
+    private void ShowReport(DeleteReport report, bool toRecycleBin)
     {
         Progress.Visibility = Visibility.Collapsed;
         Items.Clear();
         foreach (var failure in report.Failures)
             Items.Add(new CleanItem(failure, _path));
 
-        SummaryText.Text = Strings.Plural(_settings.DeleteToRecycleBin ? "CleanDoneRecycled" : "CleanDoneDeleted",
+        SummaryText.Text = Strings.Plural(toRecycleBin ? "CleanDoneRecycled" : "CleanDoneDeleted",
             report.DeletedCount, WindowsShell.FormatCount(report.DeletedCount));
         DetailText.Text = report.Failures.Count == 0 ? "" : Strings.Plural("CleanFailures", report.Failures.Count, WindowsShell.FormatCount(report.Failures.Count));
         SetButtons(searching: false);

@@ -774,4 +774,46 @@ Ils n'iront pas à la corbeille.</value>
   <data name="DuplicatesCheckToolTip" xml:space="preserve">
     <value>Coché : va à la corbeille</value>
   </data>
+  <data name="ReportTitle" xml:space="preserve">
+    <value>Signaler un problème</value>
+  </data>
+  <data name="ReportButton" xml:space="preserve">
+    <value>Signaler…</value>
+  </data>
+  <data name="SettingsReportDescription" xml:space="preserve">
+    <value>Ouvre un signalement sur GitHub avec les détails techniques de FolderTools (version, Windows, réglages), que vous lisez d'abord. Aucune donnée personnelle.</value>
+  </data>
+  <data name="ReportIntro" xml:space="preserve">
+    <value>« Ouvrir sur GitHub » ouvre un nouveau signalement rempli avec les détails ci-dessous : dites ce qui s'est passé au-dessus, puis envoyez-le. Rien ne quitte votre PC tant que vous ne l'envoyez pas là-bas (un compte GitHub est nécessaire). Aucun nom de dossier ni de fichier n'y figure.</value>
+  </data>
+  <data name="ReportTechnical" xml:space="preserve">
+    <value>Détails techniques</value>
+  </data>
+  <data name="ReportCopy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
+  <data name="ReportCopied" xml:space="preserve">
+    <value>Copié : collez-le dans un signalement ou un message.</value>
+  </data>
+  <data name="ReportOpen" xml:space="preserve">
+    <value>Ouvrir sur GitHub</value>
+  </data>
+  <data name="ReportIssueTitle" xml:space="preserve">
+    <value>Problème : </value>
+  </data>
+  <data name="ReportWhatHappened" xml:space="preserve">
+    <value>Que s'est-il passé ?</value>
+  </data>
+  <data name="ReportWhatHappenedHint" xml:space="preserve">
+    <value>Qu'avez-vous fait, qu'attendiez-vous, que s'est-il passé à la place ?</value>
+  </data>
+  <data name="ProgressCount" xml:space="preserve">
+    <value>{0} sur {1} ({2} %)</value>
+  </data>
+  <data name="NoRecycleBin" xml:space="preserve">
+    <value>Ce lecteur n'a pas de corbeille : ce qui est supprimé l'est définitivement.</value>
+  </data>
+  <data name="NoRecycleBinContinue" xml:space="preserve">
+    <value>Supprimer définitivement ?</value>
+  </data>
 </root>

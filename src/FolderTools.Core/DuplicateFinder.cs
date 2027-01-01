@@ -50,7 +50,6 @@ public sealed record DuplicateDeleteReport(int RecycledCount, long Freed, IReadO
 public sealed class DuplicateFinder(EmptyFolderCleaner cleaner)
 {
     private const int HeadLength = 64 * 1024;
-    private const int RecycleBatchSize = 64;
 
     // A OneDrive / cloud file that is not on the disk: reading it would download it.
     private const FileAttributes RecallOnDataAccess = (FileAttributes)0x00400000;
@@ -191,9 +190,10 @@ public sealed class DuplicateFinder(EmptyFolderCleaner cleaner)
     /// <summary>
     /// Sends <paramref name="toRecycle"/> to the recycle bin through <paramref name="recycle"/>, in batches. A group
     /// is skipped when none of the copies it keeps is still there with the same size: the last copy is never removed.
+    /// <paramref name="progress"/> receives each copy handled, and whether it is gone.
     /// </summary>
     public static DuplicateDeleteReport Recycle(IReadOnlyList<DuplicateGroup> groups, IReadOnlySet<string> toRecycle,
-        Action<IReadOnlyList<string>> recycle, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+        Action<IReadOnlyList<string>> recycle, IProgress<(string Path, bool Gone)>? progress = null, CancellationToken cancellationToken = default)
     {
         var failures = new List<DuplicateFailure>();
         var ready = new List<(string Path, long Length)>();
@@ -209,24 +209,24 @@ public sealed class DuplicateFinder(EmptyFolderCleaner cleaner)
                 ready.AddRange(going.Select(f => (f.Path, group.Length)));
         }
 
-        int recycled = 0, handled = 0;
+        int recycled = 0;
         long freed = 0;
-        foreach (var batch in ready.Chunk(RecycleBatchSize))
+        foreach (var batch in ready.Chunk(EmptyFolderCleaner.RecycleBatchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();
             recycle(batch.Select(b => b.Path).ToList());
             foreach (var (path, length) in batch)
             {
-                if (File.Exists(path))
+                bool gone = !File.Exists(path);
+                if (!gone)
                     failures.Add(new DuplicateFailure(path, null));
                 else
                 {
                     recycled++;
                     freed += length;
                 }
+                progress?.Report((path, gone));
             }
-            handled += batch.Length;
-            progress?.Report(handled);
         }
         return new DuplicateDeleteReport(recycled, freed, failures);
     }

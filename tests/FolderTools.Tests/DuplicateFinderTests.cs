@@ -149,4 +149,24 @@ public class DuplicateFinderTests : IDisposable
         Assert.Single(report.Failures);
         Assert.True(File.Exists(P(@"Copy\a.txt")));
     }
+
+    [Fact]
+    public void Recycle_ReportsEachCopy_AndWhetherItIsGone()
+    {
+        Write("a.txt", "same", new DateTime(2020, 1, 1));
+        Write("b.txt", "same");
+        Write("c.txt", "same");
+        var search = Finder.Find(_tree.Root);
+        var steps = new List<(string, bool)>();
+
+        DuplicateFinder.Recycle(search.Groups, new HashSet<string> { P("b.txt"), P("c.txt") },
+            _ => File.Delete(P("b.txt")), new SyncProgress(steps)); // c.txt is in use: the recycle bin leaves it
+
+        Assert.Equal([(P("b.txt"), true), (P("c.txt"), false)], steps);
+    }
+
+    private sealed class SyncProgress(List<(string, bool)> steps) : IProgress<(string Path, bool Gone)>
+    {
+        public void Report((string Path, bool Gone) value) => steps.Add(value);
+    }
 }

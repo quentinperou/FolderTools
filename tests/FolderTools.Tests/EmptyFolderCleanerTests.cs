@@ -235,11 +235,13 @@ public class EmptyFolderCleanerTests : IDisposable
         _tree.Dir("A");
         _tree.Dir("B");
         var found = _cleaner.Find(_tree.Root);
-        var steps = new List<int>();
+        string a = found.Folders[0].Path, b = found.Folders[1].Path;
+        File.WriteAllText(Path.Combine(b, "new.txt"), "x"); // filled since the search: it stays
+        var steps = new List<(string, bool)>();
 
-        _cleaner.Delete(found.Folders, progress: new SyncProgress<int>(steps.Add));
+        _cleaner.Delete(found.Folders, progress: new SyncProgress<(string, bool)>(steps.Add));
 
-        Assert.Equal([1, 2], steps);
+        Assert.Equal([(a, true), (b, false)], steps);
     }
 
     private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>

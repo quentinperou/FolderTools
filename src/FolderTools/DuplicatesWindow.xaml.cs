@@ -42,6 +42,16 @@ public partial class DuplicatesWindow : Window, IRebuildable
 
     public ObservableCollection<DuplicateRow> Rows { get; } = [];
 
+    /// <summary>Off while the checked copies go: the boxes are locked, not the list, which still scrolls.</summary>
+    public bool CanCheck
+    {
+        get => (bool)GetValue(CanCheckProperty);
+        private set => SetValue(CanCheckProperty, value);
+    }
+
+    public static readonly DependencyProperty CanCheckProperty =
+        DependencyProperty.Register(nameof(CanCheck), typeof(bool), typeof(DuplicatesWindow), new PropertyMetadata(true));
+
     public Window? Rebuild() => _recycling ? null : new DuplicatesWindow(_path);
 
     private void ShowKeep() =>
@@ -192,51 +202,65 @@ public partial class DuplicatesWindow : Window, IRebuildable
         if (_result is not { } result)
             return;
         var going = Rows.Where(r => r.IsChecked).Select(r => r.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (going.Count == 0)
+        if (going.Count == 0 || !WindowsShell.AskIfNoRecycleBin(_path, this))
             return;
 
         _recycling = true;
         SetButtons(searching: false);
-        List.IsEnabled = false;
-        SummaryText.Text = Strings.Get("DuplicatesRecycling");
+        CanCheck = false;
         DetailText.Text = "";
         KeepText.Visibility = Visibility.Collapsed;
         Progress.IsIndeterminate = false;
         Progress.Value = 0;
         Progress.Visibility = Visibility.Visible;
 
-        var progress = new Progress<int>(done => Progress.Value = (double)done / going.Count);
+        // The copies gone leave the list as they go; the others stay, and the report says why.
+        var rows = Rows.ToDictionary(r => r.Path, StringComparer.OrdinalIgnoreCase);
+        int done = 0;
+        void ShowProgress()
+        {
+            Progress.Value = (double)done / going.Count;
+            SummaryText.Text = Strings.Get("DuplicatesRecycling") + " " + WindowsShell.FormatProgress(done, going.Count);
+        }
+        ShowProgress();
         DuplicateDeleteReport report;
         try
         {
+            using var progress = new BatchedProgress<(string Path, bool Gone)>(batch =>
+            {
+                done += batch.Count;
+                foreach (var (path, gone) in batch)
+                    if (gone)
+                        RemoveRow(rows[path]);
+                ShowProgress();
+            });
             report = await Task.Run(() => DuplicateFinder.Recycle(result.Groups, going, WindowsShell.RecycleSilently, progress));
         }
         finally
         {
             _recycling = false;
-            List.IsEnabled = true;
+            CanCheck = true;
         }
         ShowReport(report);
     }
 
-    // The copies gone leave the list; a group down to one file goes too. What could not go stays, checked.
+    // A group down to one file goes too: it is no longer a duplicate.
+    private void RemoveRow(DuplicateRow row)
+    {
+        Rows.Remove(row);
+        row.Group.Rows.Remove(row);
+        if (row.Group.Rows is [var last])
+            Rows.Remove(last);
+    }
+
+    // What could not go stays, checked.
     private void ShowReport(DuplicateDeleteReport report)
     {
         Progress.Visibility = Visibility.Collapsed;
         var failed = report.Failures.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var row in Rows.ToList())
-        {
-            if (row.IsChecked && !failed.Contains(row.Path))
-            {
-                Rows.Remove(row);
-                row.Group.Rows.Remove(row);
-            }
-            else if (failed.Contains(row.Path))
-                row.Failed = report.Failures.First(f => string.Equals(f.Path, row.Path, StringComparison.OrdinalIgnoreCase)).Reason
-                    ?? Strings.Get("FailureInUse");
-        }
-        foreach (var row in Rows.Where(r => r.Group.Rows.Count < 2).ToList())
-            Rows.Remove(row);
+        foreach (var row in Rows.Where(r => failed.Contains(r.Path)).ToList())
+            row.Failed = report.Failures.First(f => string.Equals(f.Path, row.Path, StringComparison.OrdinalIgnoreCase)).Reason
+                ?? Strings.Get("FailureInUse");
 
         SummaryText.Text = Strings.Plural("DuplicatesDone", report.RecycledCount, WindowsShell.FormatCount(report.RecycledCount),
             WindowsShell.FormatSize(report.Freed));

@@ -441,7 +441,7 @@ public partial class SizeWindow : Window, IRebuildable
     {
         var node = row.Node;
         string message = Strings.Format("ConfirmRecycleFolder", node.Name, WindowsShell.FormatSize(node.Size),
-            WindowsShell.FormatCount(node.FileCount));
+            WindowsShell.FormatCount(node.FileCount)) + NoRecycleBinNote(node.FullPath);
         if (MessageBox.Show(this, message, Strings.Get("MenuDelete"), MessageBoxButton.OKCancel, MessageBoxImage.Warning)
             != MessageBoxResult.OK)
             return;
@@ -635,10 +635,13 @@ public partial class SizeWindow : Window, IRebuildable
             DeleteFile(row);
     }
 
+    private static string NoRecycleBinNote(string path) =>
+        WindowsShell.HasRecycleBin(path) ? "" : Environment.NewLine + Environment.NewLine + Strings.Get("NoRecycleBin");
+
     private void DeleteFile(FileRow row)
     {
         var file = row.File;
-        string message = Strings.Format("ConfirmRecycleFile", file.Name, WindowsShell.FormatSize(file.Length));
+        string message = Strings.Format("ConfirmRecycleFile", file.Name, WindowsShell.FormatSize(file.Length)) + NoRecycleBinNote(file.FullPath);
         if (MessageBox.Show(this, message, Strings.Get("MenuDelete"), MessageBoxButton.OKCancel, MessageBoxImage.Warning)
             != MessageBoxResult.OK)
             return;

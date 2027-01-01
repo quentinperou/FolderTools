@@ -171,6 +171,7 @@ public sealed class PhotoSorter(IDateTakenReader reader)
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 failures.AddRange(group.Files.Select(f => new PhotoSortFailure(f, ex.Message)));
+                progress?.Report(done += group.Files.Count);
                 continue;
             }
 

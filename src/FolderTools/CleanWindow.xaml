@@ -89,6 +89,7 @@
         <DataTemplate>
           <DockPanel ToolTip="{Binding Path}">
             <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsChecked}" Visibility="{Binding CheckVisibility}"
+                      IsEnabled="{Binding CanCheck, RelativeSource={RelativeSource AncestorType=Window}}"
                       VerticalAlignment="Center" Margin="0,0,4,0" MinWidth="0"
                       AutomationProperties.Name="{Binding RelativePath}" />
             <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE8B7;"

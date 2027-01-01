@@ -40,8 +40,8 @@ public sealed record DeleteReport(int DeletedCount, IReadOnlyList<DeleteFailure>
 /// </summary>
 public sealed class EmptyFolderCleaner
 {
-    // Recycle bin batches: one shell call per folder would be slow on thousands of folders.
-    private const int RecycleBatchSize = 64;
+    // Small batches, so that the progress moves: the recycle bin takes about 0.3 s per folder, alone or with others.
+    internal const int RecycleBatchSize = 4;
 
     private static readonly EnumerationOptions Options = new()
     {
@@ -181,17 +181,18 @@ public sealed class EmptyFolderCleaner
     /// Deletes <paramref name="folders"/>, each one checked again first. Without <paramref name="recycle"/>, they
     /// are removed for good, and a folder that receives a file in the meantime is left alone (only empty folders
     /// and ignored files are removed). With it, they go to the recycle bin through that function, which gets a
-    /// batch of paths. <paramref name="progress"/> receives the number of folders handled so far.
+    /// batch of paths. <paramref name="progress"/> receives each folder handled, and whether it is gone.
     /// </summary>
     public DeleteReport Delete(IReadOnlyList<EmptyFolder> folders, Action<IReadOnlyList<string>>? recycle = null,
-        IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+        IProgress<(string Path, bool Gone)>? progress = null, CancellationToken cancellationToken = default)
     {
-        int deleted = 0, handled = 0;
+        int deleted = 0;
         var failures = new List<DeleteFailure>();
 
         foreach (var batch in folders.Chunk(recycle is null ? 1 : RecycleBatchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            int earlierFailures = failures.Count;
             var ready = new List<EmptyFolder>();
             foreach (var folder in batch)
             {
@@ -237,8 +238,9 @@ public sealed class EmptyFolderCleaner
                 }
             }
 
-            handled += batch.Length;
-            progress?.Report(handled);
+            var failed = failures.Skip(earlierFailures).Select(f => f.Path).ToHashSet();
+            foreach (var folder in batch)
+                progress?.Report((folder.Path, !failed.Contains(folder.Path)));
         }
         return new DeleteReport(deleted, failures);
     }

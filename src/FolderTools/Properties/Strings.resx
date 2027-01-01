@@ -774,4 +774,46 @@ They will not go to the recycle bin.</value>
   <data name="DuplicatesCheckToolTip" xml:space="preserve">
     <value>Checked: goes to the recycle bin</value>
   </data>
+  <data name="ReportTitle" xml:space="preserve">
+    <value>Report a problem</value>
+  </data>
+  <data name="ReportButton" xml:space="preserve">
+    <value>Report…</value>
+  </data>
+  <data name="SettingsReportDescription" xml:space="preserve">
+    <value>Opens an issue on GitHub with the technical details of FolderTools (version, Windows, settings), which you read first. No personal data.</value>
+  </data>
+  <data name="ReportIntro" xml:space="preserve">
+    <value>“Open on GitHub” opens a new issue filled in with the details below: say what happened above them, then send it. Nothing leaves your PC until you send it there (a GitHub account is needed). No folder and no file name is in it.</value>
+  </data>
+  <data name="ReportTechnical" xml:space="preserve">
+    <value>Technical details</value>
+  </data>
+  <data name="ReportCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="ReportCopied" xml:space="preserve">
+    <value>Copied: paste it in an issue or a message.</value>
+  </data>
+  <data name="ReportOpen" xml:space="preserve">
+    <value>Open on GitHub</value>
+  </data>
+  <data name="ReportIssueTitle" xml:space="preserve">
+    <value>Problem: </value>
+  </data>
+  <data name="ReportWhatHappened" xml:space="preserve">
+    <value>What happened?</value>
+  </data>
+  <data name="ReportWhatHappenedHint" xml:space="preserve">
+    <value>What did you do, what did you expect, what happened instead?</value>
+  </data>
+  <data name="ProgressCount" xml:space="preserve">
+    <value>{0} of {1} ({2}%)</value>
+  </data>
+  <data name="NoRecycleBin" xml:space="preserve">
+    <value>There is no recycle bin on this drive: what is deleted is gone for good.</value>
+  </data>
+  <data name="NoRecycleBinContinue" xml:space="preserve">
+    <value>Delete for good?</value>
+  </data>
 </root>

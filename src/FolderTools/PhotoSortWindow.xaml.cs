@@ -190,24 +190,27 @@ public partial class PhotoSortWindow : Window, IRebuildable
 
         _moving = true;
         SetButtons(State.Moving);
-        Preview.IsEnabled = false;
-        SummaryText.Text = Strings.Get("PhotosSorting");
         DetailText.Text = "";
         Progress.IsIndeterminate = false;
         Progress.Value = 0;
         Progress.Visibility = Visibility.Visible;
 
         int total = plan.FileCount;
-        var progress = new Progress<int>(done => Progress.Value = (double)done / total);
+        void ShowProgress(int done)
+        {
+            Progress.Value = (double)done / total;
+            SummaryText.Text = Strings.Get("PhotosSorting") + " " + WindowsShell.FormatProgress(done, total);
+        }
+        ShowProgress(0);
         PhotoSortResult result;
         try
         {
+            using var progress = new BatchedProgress<int>(batch => ShowProgress(batch[^1]));
             result = await Task.Run(() => new PhotoSorter(_reader).Execute(plan, progress));
         }
         finally
         {
             _moving = false;
-            Preview.IsEnabled = true;
         }
         ShowResult(result);
     }

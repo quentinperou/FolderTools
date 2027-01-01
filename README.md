@@ -145,6 +145,9 @@
 - **Updates in one click**: at startup the app checks the GitHub Releases; a bar at the top of every window offers
   the new version (**What's new** / **Update**), which installs itself and restarts the app. In **Settings**: check now, turn off the check at startup, or
   choose the **Beta** channel to get new versions earlier.
+- **Report a problem** (Settings → About): opens a new issue on GitHub filled in with the technical details of
+  FolderTools (version, Windows, settings), which you are shown first and which hold no personal data; you say what
+  happened and send it, or not.
 
 ## Installation
 
@@ -300,7 +303,7 @@ user, with one exception: the **update check**. The names, sizes and contents of
   address and the app version (User-Agent). GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
   applies. The check at startup can be turned off in **Settings → Updates → Check for updates at startup**.
 - **Update download:** a new installer is downloaded from GitHub only when you click **Update**.
-- **Links** (*What's new*, *Source code on GitHub*…) open in your browser only when you click them.
+- **Links** (*What's new*, *Source code on GitHub*, *Report a problem*…) open in your browser only when you click them.
 
 ## License
 
